@@ -1,0 +1,223 @@
+import AppKit
+import SwiftUI
+
+@Observable
+final class SettingsModel {
+    var rules: [Rule] = []
+    var targets: [Target] = []
+
+    func reload() {
+        targets = loadTargets()
+        // Rules from older versions name their target by title; switch them to stable ids.
+        rules = RuleStore.load().map { r in
+            var r = r
+            if let t = resolveTarget(r.target, in: targets) { r.target = t.id }
+            return r
+        }
+    }
+}
+
+final class SettingsController {
+    private var window: NSWindow?
+    private let model = SettingsModel()
+
+    func show() {
+        model.reload()
+        if window == nil {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+            w.title = "Interchange Settings"
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            w.isReleasedWhenClosed = false
+            w.setContentSize(NSSize(width: 820, height: 600))
+            w.center()
+            window = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}
+
+struct SettingsView: View {
+    @Bindable var model: SettingsModel
+    @State private var testURL = ""
+    @State private var testSource = ""
+
+    private var testContext: LinkContext? {
+        var s = testURL.trimmingCharacters(in: .whitespaces)
+        guard !s.isEmpty else { return nil }
+        if !s.contains("://") { s = "https://" + s }
+        guard let url = URL(string: s) else { return nil }
+        let src = testSource.trimmingCharacters(in: .whitespaces)
+        return LinkContext(url: url, sourceBundleID: src.isEmpty ? nil : src, sourceName: src.isEmpty ? nil : src)
+    }
+
+    private var testHit: (index: Int, target: Target)? {
+        testContext.flatMap { route(model.rules, $0, model.targets) }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                if model.rules.isEmpty {
+                    Text("No rules yet. Every link shows the chooser.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 6)
+                }
+                ForEach($model.rules) { $rule in
+                    RuleRow(rule: $rule, targets: model.targets) { model.rules.removeAll { $0.id == rule.id } }
+                        .listRowBackground(testHit.map { model.rules[$0.index].id == rule.id } == true
+                                           ? Color.accentColor.opacity(0.14) : nil)
+                }
+                .onMove { model.rules.move(fromOffsets: $0, toOffset: $1) }
+                Button {
+                    model.rules.append(Rule(target: model.targets.first?.id ?? ""))
+                } label: {
+                    Label("Add rule", systemImage: "plus.circle.fill")
+                }
+                .buttonStyle(.borderless)
+            } header: {
+                Text("Rules")
+            } footer: {
+                FootNote("The first enabled rule that matches decides where a link opens. Drag to reorder. Links that match nothing show the chooser, and holding ⌥ while clicking always does.")
+            }
+
+            Section {
+                LabeledContent("URL") {
+                    TextField("URL", text: $testURL, prompt: Text("jira.example.com/browse/ABC-1"))
+                        .labelsHidden().multilineTextAlignment(.trailing)
+                }
+                LabeledContent("From app") {
+                    TextField("From app", text: $testSource, prompt: Text("Optional bundle ID"))
+                        .labelsHidden().multilineTextAlignment(.trailing)
+                }
+                LabeledContent("Result") { result }
+            } header: {
+                Text("Try a link")
+            }
+
+            if let id = UserDefaults.standard.string(forKey: "lastSourceID") {
+                let name = UserDefaults.standard.string(forKey: "lastSourceName") ?? id
+                Section {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "info.circle").foregroundStyle(.secondary).font(.title3)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Tip: route by source app").font(.headline)
+                            Text("Your last link came from \(name) (\(id)). A Source app rule can send everything from that app to one profile.")
+                                .font(.callout).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 12)
+                        Button("Add rule") {
+                            model.rules.append(Rule(field: .sourceApp, op: .equals, value: id, target: model.targets.first?.id ?? ""))
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(minWidth: 760, minHeight: 480)
+        .onChange(of: model.rules) { _, new in RuleStore.save(new) }
+    }
+
+    @ViewBuilder private var result: some View {
+        if testContext == nil {
+            Text("Enter a URL").foregroundStyle(.secondary)
+        } else if let hit = testHit {
+            Label("Rule \(hit.index + 1), opens in \(hit.target.title)", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+        } else {
+            Text("No match, shows the chooser").foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct RuleRow: View {
+    @Binding var rule: Rule
+    let targets: [Target]
+    let onDelete: () -> Void
+
+    private var field: Binding<Field> {
+        Binding(get: { rule.field }, set: { f in
+            if f.operators.count > 1, rule.field.operators.count == 1 { rule.op = .contains }
+            if !f.operators.contains(rule.op) { rule.op = f.operators[0] }
+            rule.field = f
+        })
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Toggle("Enabled", isOn: $rule.enabled)
+                .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+
+            Picker("Field", selection: field) {
+                ForEach(Field.allCases) { Text($0.label).tag($0) }
+            }
+            .labelsHidden().fixedSize()
+
+            if rule.field.operators.count > 1 {
+                Picker("Operator", selection: $rule.op) {
+                    ForEach(rule.field.operators) { Text($0.label(for: rule.field)).tag($0) }
+                }
+                .labelsHidden().fixedSize()
+            } else {
+                Text(rule.op.label(for: rule.field)).foregroundStyle(.secondary)
+            }
+
+            TextField("Value", text: $rule.value, prompt: Text(rule.field.placeholder))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .foregroundStyle(rule.regexError == nil ? Color.primary : Color.red)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .help(rule.regexError ?? "")
+
+            if rule.field == .sourceApp {
+                Button { chooseApp() } label: { Image(systemName: "app.dashed") }
+                    .buttonStyle(.borderless).help("Choose an app")
+            }
+
+            Image(systemName: "arrow.right").foregroundStyle(.tertiary)
+
+            Picker("Open in", selection: $rule.target) {
+                if !rule.target.isEmpty, !targets.contains(where: { $0.id == rule.target }) {
+                    Text("Unavailable: \(rule.target)").tag(rule.target)
+                    Divider()
+                }
+                ForEach(targets) { t in
+                    Label { Text(t.title) } icon: { Image(nsImage: t.menuIcon) }.tag(t.id)
+                }
+            }
+            .labelsHidden().fixedSize()
+
+            Button(action: onDelete) { Image(systemName: "xmark.circle.fill") }
+                .buttonStyle(.borderless).foregroundStyle(.tertiary).help("Delete rule")
+        }
+        .opacity(rule.enabled ? 1 : 0.5)
+        .padding(.vertical, 2)
+        .contextMenu { Button("Delete", role: .destructive, action: onDelete) }
+    }
+
+    private func chooseApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        if panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier { rule.value = id }
+    }
+}
+
+/// Section footnote. Styled explicitly because a grouped Form on macOS otherwise renders footers
+/// trailing-aligned in the primary color.
+private struct FootNote: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
