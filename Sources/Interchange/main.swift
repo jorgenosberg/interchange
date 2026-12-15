@@ -71,7 +71,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
 
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        status.button?.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: "Interchange")
+        let glyph = NSImage(named: "MenuBarIcon")
+        glyph?.size = NSSize(width: 18, height: 18)
+        glyph?.isTemplate = true
+        glyph?.accessibilityDescription = "Interchange"
+        status.button?.image = glyph
         let menu = NSMenu()
         add(menu, "Settings…", #selector(openSettings), ",", target: self)
         menu.addItem(.separator())
