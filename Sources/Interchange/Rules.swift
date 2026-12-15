@@ -102,7 +102,7 @@ struct Rule: Codable, Identifiable, Equatable {
 }
 
 enum RuleStore {
-    static let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/interchange/rules.json")
+    static let file = configDir.appendingPathComponent("rules.json")
 
     static func decode(_ data: Data) -> [Rule] { (try? JSONDecoder().decode([Rule].self, from: data)) ?? [] }
 

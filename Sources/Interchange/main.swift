@@ -3,22 +3,19 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let picker = LinkChooser()
     let settings = SettingsController()
+    let welcome = WelcomeController()
     var statusItem: NSStatusItem?
     var gotURL = false
 
     func applicationDidFinishLaunching(_ n: Notification) {
         setupMenus()
-        // Launched by hand, not by a link: make sure we're the default browser and open settings.
+        // Launched by hand, not by a link or at login: set up on first run, otherwise make sure
+        // we're the default browser and open settings.
+        let atLogin = launchedAsLoginItem()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
-            guard !gotURL else { return }
-            let ws = NSWorkspace.shared
-            for scheme in ["http", "https"] {
-                let cur = ws.urlForApplication(toOpen: URL(string: "\(scheme)://example.com")!)
-                if cur != Bundle.main.bundleURL {
-                    ws.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: scheme) { _ in }
-                }
-            }
-            settings.show()
+            guard !gotURL, !atLogin else { return }
+            if PrefStore.exists, !isDefaultBrowser() { makeDefaultBrowser() }
+            showFirstRunOrSettings()
         }
     }
 
@@ -39,8 +36,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        settings.show()
+        showFirstRunOrSettings()
         return true
+    }
+
+    private func showFirstRunOrSettings() {
+        if PrefStore.exists { settings.show() } else { welcome.show { [settings] in settings.show() } }
     }
 
     @objc func openSettings() { settings.show() }
@@ -76,6 +77,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         glyph?.isTemplate = true
         glyph?.accessibilityDescription = "Interchange"
         status.button?.image = glyph
+        if isDev {
+            status.button?.title = " dev"
+            status.button?.imagePosition = .imageLeft
+        }
         let menu = NSMenu()
         add(menu, "Settings…", #selector(openSettings), ",", target: self)
         menu.addItem(.separator())

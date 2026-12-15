@@ -5,9 +5,13 @@ import SwiftUI
 final class SettingsModel {
     var rules: [Rule] = []
     var targets: [Target] = []
+    var hidden: Set<String> = []
+
+    var visible: [Target] { visibleTargets(targets, hidden: hidden) }
 
     func reload() {
         targets = loadTargets()
+        hidden = Set(PrefStore.load().hiddenTargets)
         // Rules from older versions name their target by title; switch them to stable ids.
         rules = RuleStore.load().map { r in
             var r = r
@@ -41,6 +45,7 @@ struct SettingsView: View {
     @Bindable var model: SettingsModel
     @State private var testURL = ""
     @State private var testSource = ""
+    @State private var loginOn = LoginItem.isOn
 
     private var testContext: LinkContext? {
         var s = testURL.trimmingCharacters(in: .whitespaces)
@@ -65,13 +70,13 @@ struct SettingsView: View {
                         .padding(.vertical, 6)
                 }
                 ForEach($model.rules) { $rule in
-                    RuleRow(rule: $rule, targets: model.targets) { model.rules.removeAll { $0.id == rule.id } }
+                    RuleRow(rule: $rule, targets: model.targets.filter { !model.hidden.contains($0.id) || $0.id == rule.target }) { model.rules.removeAll { $0.id == rule.id } }
                         .listRowBackground(testHit.map { model.rules[$0.index].id == rule.id } == true
                                            ? Color.accentColor.opacity(0.14) : nil)
                 }
                 .onMove { model.rules.move(fromOffsets: $0, toOffset: $1) }
                 Button {
-                    model.rules.append(Rule(target: model.targets.first?.id ?? ""))
+                    model.rules.append(Rule(target: model.visible.first?.id ?? ""))
                 } label: {
                     Label("Add rule", systemImage: "plus.circle.fill")
                 }
@@ -109,16 +114,32 @@ struct SettingsView: View {
                         }
                         Spacer(minLength: 12)
                         Button("Add rule") {
-                            model.rules.append(Rule(field: .sourceApp, op: .equals, value: id, target: model.targets.first?.id ?? ""))
+                            model.rules.append(Rule(field: .sourceApp, op: .equals, value: id, target: model.visible.first?.id ?? ""))
                         }
                     }
                     .padding(.vertical, 4)
                 }
             }
+
+            Section {
+                Toggle("Open at login", isOn: Binding(get: { loginOn }, set: { LoginItem.set($0); loginOn = LoginItem.isOn }))
+            } header: {
+                Text("General")
+            }
+
+            Section {
+                TargetToggles(targets: model.targets, hidden: $model.hidden)
+            } header: {
+                Text("Browsers and profiles")
+            } footer: {
+                FootNote("Ticked ones are offered in the chooser and the rule menu. Rules that already point at an unticked one keep working.")
+            }
         }
         .formStyle(.grouped)
         .frame(minWidth: 760, minHeight: 480)
+        .onAppear { loginOn = LoginItem.isOn }
         .onChange(of: model.rules) { _, new in RuleStore.save(new) }
+        .onChange(of: model.hidden) { _, new in PrefStore.save(Preferences(hiddenTargets: Array(new))) }
     }
 
     @ViewBuilder private var result: some View {
@@ -209,7 +230,7 @@ private struct RuleRow: View {
 
 /// Section footnote. Styled explicitly because a grouped Form on macOS otherwise renders footers
 /// trailing-aligned in the primary color.
-private struct FootNote: View {
+struct FootNote: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {

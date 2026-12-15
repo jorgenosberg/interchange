@@ -12,7 +12,7 @@ Interchange lists every installed browser that handles web links. Firefox profil
 
 Or download the DMG from the [latest release](https://github.com/jorgenosberg/interchange/releases/latest) and drag Interchange to Applications. The app is not notarized yet, so macOS blocks the first launch of the DMG version. Right-click the app and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Interchange.app`. The Homebrew install does this for you.
 
-Launch it once and confirm the "default browser" prompt.
+Launch it once. A short welcome window sets the default browser, picks which browsers and profiles to offer, and turns on open at login.
 
 ## Rules
 
@@ -20,7 +20,7 @@ Open Settings from the menu bar icon (or ⌘,). A rule is a field, an operator a
 
 Fields: URL, host, domain (including subdomains), subdomain, path, query parameter, scheme, and source app (the app the link was clicked in). Operators: contains, is, starts with, ends with, matches regex. The "Try a link" box shows which rule would handle a URL. Hold ⌥ while clicking a link to skip the rules and see the chooser.
 
-Rules are stored in `~/.config/interchange/rules.json`.
+Rules are stored in `~/.config/interchange/rules.json`. Settings also lets you hide browsers and profiles from the chooser and turn open at login on or off. Those choices are stored in `settings.json` in the same folder.
 
 ## Build
 
@@ -29,6 +29,8 @@ Needs Xcode and macOS 14 or later.
     ./build.sh
 
 This builds a universal release binary, installs `~/Applications/Interchange.app` and registers it. Run the tests with `swift test`.
+
+`DEV=1 ./build.sh` installs a separate "Interchange Dev" with its own bundle ID and config folder (`~/.config/interchange-dev`), so it can run next to a released install.
 
 ## Releases
 
