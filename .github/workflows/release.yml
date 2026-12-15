@@ -75,14 +75,15 @@ jobs:
             desc "Routes each link to the right browser and profile"
             homepage "https://github.com/jorgenosberg/interchange"
 
-            depends_on macos: ">= :sonoma"
+            depends_on macos: :sonoma
 
             app "Interchange.app"
 
             # Not notarized yet, so drop the quarantine flag to let it open.
-            postflight do
-              system_command "/usr/bin/xattr",
-                             args: ["-dr", "com.apple.quarantine", "#{appdir}/Interchange.app"]
+            postflight_steps do
+              run "/usr/bin/xattr",
+                  args:           ["-dr", "com.apple.quarantine", "{{appdir}}/Interchange.app"],
+                  writable_paths: ["{{appdir}}/Interchange.app"]
             end
 
             uninstall quit: "io.github.jorgenosberg.interchange"
