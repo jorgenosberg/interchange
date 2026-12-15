@@ -1,4 +1,6 @@
-# Interchange
+<p align="center"><img src="docs/icon.png" width="128" alt="Interchange icon"></p>
+
+<h1 align="center">Interchange</h1>
 
 A small macOS app that acts as your default browser and sends each link to the right browser and profile. Rules route links automatically, and anything without a match shows a chooser.
 
