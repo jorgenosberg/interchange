@@ -3,7 +3,13 @@
     ".": {
       "release-type": "simple",
       "bump-minor-pre-major": true,
-      "extra-files": [{ "type": "generic", "path": "Info.plist" }]
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "Info.plist"
+        }
+      ],
+      "initial-version": "0.1.0"
     }
   },
   "include-component-in-tag": false
