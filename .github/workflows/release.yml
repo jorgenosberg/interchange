@@ -1,0 +1,97 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    name: release-please
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    name: build and publish
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: macos-26
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - name: Test
+        run: swift test
+
+      - name: Bundle
+        run: scripts/bundle.sh dist
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+
+      - name: DMG
+        run: scripts/dmg.sh "$VERSION"
+
+      - name: Upload to release
+        run: gh release upload "$TAG" "dist/Interchange-$VERSION.dmg" --clobber
+
+      - name: Checksum
+        run: echo "SHA256=$(shasum -a 256 "dist/Interchange-$VERSION.dmg" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: jorgenosberg/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          path: tap
+
+      - name: Update cask
+        working-directory: tap
+        run: |
+          mkdir -p Casks
+          cat > Casks/interchange.rb <<CASK
+          cask "interchange" do
+            version "$VERSION"
+            sha256 "$SHA256"
+
+            url "https://github.com/jorgenosberg/interchange/releases/download/v#{version}/Interchange-#{version}.dmg"
+            name "Interchange"
+            desc "Routes each link to the right browser and profile"
+            homepage "https://github.com/jorgenosberg/interchange"
+
+            depends_on macos: ">= :sonoma"
+
+            app "Interchange.app"
+
+            # Not notarized yet, so drop the quarantine flag to let it open.
+            postflight do
+              system_command "/usr/bin/xattr",
+                             args: ["-dr", "com.apple.quarantine", "#{appdir}/Interchange.app"]
+            end
+
+            uninstall quit: "io.github.jorgenosberg.interchange"
+
+            zap trash: "~/.config/interchange"
+          end
+          CASK
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/interchange.rb
+          git commit -m "chore: update interchange cask to $VERSION"
+          git push

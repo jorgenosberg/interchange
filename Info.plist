@@ -5,10 +5,12 @@
 	<key>CFBundleName</key><string>Interchange</string>
 	<key>CFBundleDisplayName</key><string>Interchange</string>
 	<key>CFBundleIdentifier</key><string>io.github.jorgenosberg.interchange</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIconName</key><string>AppIcon</string>
 	<key>CFBundleExecutable</key><string>Interchange</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleVersion</key><string>1</string>
-	<key>CFBundleShortVersionString</key><string>1.0</string>
+	<key>CFBundleShortVersionString</key><string>0.0.0</string> <!-- x-release-please-version -->
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSPrincipalClass</key><string>NSApplication</string>

@@ -1,0 +1,10 @@
+{
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "bump-minor-pre-major": true,
+      "extra-files": [{ "type": "generic", "path": "Info.plist" }]
+    }
+  },
+  "include-component-in-tag": false
+}
