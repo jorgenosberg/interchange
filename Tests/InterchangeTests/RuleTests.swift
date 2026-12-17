@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 @testable import Interchange
 
 final class RuleTests: XCTestCase {
@@ -98,5 +99,15 @@ final class RuleTests: XCTestCase {
         let p = try? JSONDecoder().decode(Preferences.self, from: Data(#"{"hiddenTargets":["x"]}"#.utf8))
         XCTAssertEqual(p?.hiddenTargets, ["x"])
         XCTAssertEqual(p?.cleanTracking, false)
+    }
+
+    func testChooserRule() {
+        let t = Target(id: "a", title: "a", icon: NSImage()) { _ in }
+        let rules = [Rule(field: .domain, value: "x.com", target: chooserTarget), Rule(field: .domain, value: "y.com", target: "a")]
+        guard case .chooser(let r0) = decide(rules, ctx("https://x.com"), [t]) else { return XCTFail() }
+        XCTAssertEqual(r0, 0)
+        guard case let .open(t1, r1) = decide(rules, ctx("https://y.com"), [t]) else { return XCTFail() }
+        XCTAssertEqual(t1.id, "a"); XCTAssertEqual(r1, 1)
+        guard case .chooser(nil) = decide(rules, ctx("https://other.com"), [t]) else { return XCTFail() }
     }
 }

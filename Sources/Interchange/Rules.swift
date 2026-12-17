@@ -62,6 +62,7 @@ struct Rule: Codable, Identifiable, Equatable {
     var op: Op = .equals
     var value = ""
     /// A Target.id. Rules written by older versions hold a display title instead; see resolveTarget.
+    /// Or `chooserTarget`, to show the chooser for matching links.
     var target = ""
 
     init(field: Field = .domain, op: Op = .equals, value: String = "", target: String = "", enabled: Bool = true) {
@@ -188,10 +189,21 @@ func resolveTarget(_ key: String, in targets: [Target]) -> Target? {
     targets.first { $0.id == key } ?? targets.first { $0.title == key }
 }
 
-func route(_ rules: [Rule], _ ctx: LinkContext, _ targets: [Target]) -> (index: Int, target: Target)? {
-    guard let i = firstMatch(rules, ctx, canRoute: { resolveTarget($0.target, in: targets) != nil }),
-          let t = resolveTarget(rules[i].target, in: targets) else { return nil }
-    return (i, t)
+/// Rule target meaning "show the chooser".
+let chooserTarget = "__chooser__"
+
+enum Decision {
+    case open(Target, rule: Int?)
+    case chooser(rule: Int?)
+}
+
+func decide(_ rules: [Rule], _ ctx: LinkContext, _ targets: [Target]) -> Decision {
+    let i = firstMatch(rules, ctx, canRoute: { $0.target == chooserTarget || resolveTarget($0.target, in: targets) != nil })
+    if let i {
+        if rules[i].target == chooserTarget { return .chooser(rule: i) }
+        if let t = resolveTarget(rules[i].target, in: targets) { return .open(t, rule: i) }
+    }
+    return .chooser(rule: nil)
 }
 
 // MARK: - Tracking cleanup

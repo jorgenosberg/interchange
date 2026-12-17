@@ -62,8 +62,15 @@ struct SettingsView: View {
         return LinkContext(url: url, sourceBundleID: src.isEmpty ? nil : src, sourceName: src.isEmpty ? nil : src)
     }
 
-    private var testHit: (index: Int, target: Target)? {
-        testContext.flatMap { route(model.rules, $0, model.targets) }
+    private var testHit: Decision? {
+        testContext.map { decide(model.rules, $0, model.targets) }
+    }
+
+    private var testRuleIndex: Int? {
+        switch testHit {
+        case let .open(_, rule)?, let .chooser(rule)?: rule
+        case nil: nil
+        }
     }
 
     var body: some View {
@@ -77,7 +84,7 @@ struct SettingsView: View {
                 }
                 ForEach($model.rules) { $rule in
                     RuleRow(rule: $rule, targets: model.targets.filter { !model.hidden.contains($0.id) || $0.id == rule.target }) { model.rules.removeAll { $0.id == rule.id } }
-                        .listRowBackground(testHit.map { model.rules[$0.index].id == rule.id } == true
+                        .listRowBackground(testRuleIndex.map { model.rules[$0].id == rule.id } == true
                                            ? Color.accentColor.opacity(0.14) : nil)
                 }
                 .onMove { model.rules.move(fromOffsets: $0, toOffset: $1) }
@@ -159,11 +166,15 @@ struct SettingsView: View {
     @ViewBuilder private var result: some View {
         if testContext == nil {
             Text("Enter a URL").foregroundStyle(.secondary)
-        } else if let hit = testHit {
-            Label("Rule \(hit.index + 1), opens in \(hit.target.title)", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
         } else {
-            Text("No match, shows the chooser").foregroundStyle(.secondary)
+            switch testHit {
+            case let .open(t, rule)?:
+                Label("\(rule.map { "Rule \($0 + 1)" } ?? "Fallback"), opens in \(t.title)", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            case let .chooser(rule)?:
+                Text(rule.map { "Rule \($0 + 1), shows the chooser" } ?? "No match, shows the chooser").foregroundStyle(.secondary)
+            case nil: EmptyView()
+            }
         }
     }
 }
@@ -216,7 +227,9 @@ private struct RuleRow: View {
             Image(systemName: "arrow.right").foregroundStyle(.tertiary)
 
             Picker("Open in", selection: $rule.target) {
-                if !rule.target.isEmpty, !targets.contains(where: { $0.id == rule.target }) {
+                Text("Show the chooser").tag(chooserTarget)
+                Divider()
+                if !rule.target.isEmpty, rule.target != chooserTarget, !targets.contains(where: { $0.id == rule.target }) {
                     Text("Unavailable: \(rule.target)").tag(rule.target)
                     Divider()
                 }
