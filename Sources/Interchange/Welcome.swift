@@ -40,7 +40,9 @@ final class WelcomeController {
             return
         }
         let view = WelcomeView(targets: loadTargets()) { [weak self] hidden, login, skipped in
-            PrefStore.save(Preferences(hiddenTargets: Array(hidden)))
+            var prefs = PrefStore.load()
+            prefs.hiddenTargets = Array(hidden)
+            PrefStore.save(prefs)
             LoginItem.set(login)
             if skipped, !isDefaultBrowser() { makeDefaultBrowser() }
             self?.window?.close()

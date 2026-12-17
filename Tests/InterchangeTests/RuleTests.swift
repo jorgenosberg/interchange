@@ -85,4 +85,18 @@ final class RuleTests: XCTestCase {
         XCTAssertNil(firstMatch(rules, ctx("https://zzz.org")))
         XCTAssertEqual(firstMatch(rules, ctx("https://a.com"), canRoute: { $0.value != "a.com" }), 3)
     }
+
+    func testCleanTracking() {
+        func c(_ s: String) -> String { cleanTracking(URL(string: s)!).absoluteString }
+        XCTAssertEqual(c("https://a.com/p?utm_source=x&id=7&fbclid=abc"), "https://a.com/p?id=7")
+        XCTAssertEqual(c("https://a.com/p?UTM_Medium=x&gclid=1"), "https://a.com/p")
+        XCTAssertEqual(c("https://a.com/p?id=7#frag"), "https://a.com/p?id=7#frag")
+        XCTAssertEqual(c("https://a.com/p?q=a%20b&utm_x=1"), "https://a.com/p?q=a%20b")
+    }
+
+    func testPreferencesDecodesOldFile() {
+        let p = try? JSONDecoder().decode(Preferences.self, from: Data(#"{"hiddenTargets":["x"]}"#.utf8))
+        XCTAssertEqual(p?.hiddenTargets, ["x"])
+        XCTAssertEqual(p?.cleanTracking, false)
+    }
 }

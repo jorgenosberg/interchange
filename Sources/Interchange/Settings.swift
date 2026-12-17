@@ -6,12 +6,17 @@ final class SettingsModel {
     var rules: [Rule] = []
     var targets: [Target] = []
     var hidden: Set<String> = []
+    var cleanTracking = false
+
+    var prefs: Preferences { Preferences(hiddenTargets: Array(hidden), cleanTracking: cleanTracking) }
 
     var visible: [Target] { visibleTargets(targets, hidden: hidden) }
 
     func reload() {
         targets = loadTargets()
-        hidden = Set(PrefStore.load().hiddenTargets)
+        let p = PrefStore.load()
+        hidden = Set(p.hiddenTargets)
+        cleanTracking = p.cleanTracking
         // Rules from older versions name their target by title; switch them to stable ids.
         rules = RuleStore.load().map { r in
             var r = r
@@ -51,7 +56,8 @@ struct SettingsView: View {
         var s = testURL.trimmingCharacters(in: .whitespaces)
         guard !s.isEmpty else { return nil }
         if !s.contains("://") { s = "https://" + s }
-        guard let url = URL(string: s) else { return nil }
+        guard var url = URL(string: s) else { return nil }
+        if model.cleanTracking { url = Interchange.cleanTracking(url) }
         let src = testSource.trimmingCharacters(in: .whitespaces)
         return LinkContext(url: url, sourceBundleID: src.isEmpty ? nil : src, sourceName: src.isEmpty ? nil : src)
     }
@@ -85,6 +91,14 @@ struct SettingsView: View {
                 Text("Rules")
             } footer: {
                 FootNote("The first enabled rule that matches decides where a link opens. Drag to reorder. Links that match nothing show the chooser, and holding ⌥ while clicking always does.")
+            }
+
+            Section {
+                Toggle("Remove tracking parameters", isOn: $model.cleanTracking)
+            } header: {
+                Text("Links")
+            } footer: {
+                FootNote("Strips utm_*, fbclid, gclid and similar parameters before rules run and before the link opens. Nothing else in the URL changes.")
             }
 
             Section {
@@ -139,7 +153,7 @@ struct SettingsView: View {
         .frame(minWidth: 760, minHeight: 480)
         .onAppear { loginOn = LoginItem.isOn }
         .onChange(of: model.rules) { _, new in RuleStore.save(new) }
-        .onChange(of: model.hidden) { _, new in PrefStore.save(Preferences(hiddenTargets: Array(new))) }
+        .onChange(of: model.prefs) { _, new in PrefStore.save(new) }
     }
 
     @ViewBuilder private var result: some View {

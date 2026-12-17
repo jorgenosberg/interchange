@@ -21,7 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ app: NSApplication, open urls: [URL]) {
         gotURL = true
-        guard let u = urls.first else { return }
+        guard var u = urls.first else { return }
+        if PrefStore.load().cleanTracking { u = cleanTracking(u) }
         // Read the sender now: the Apple event is only current during this callback.
         var src: NSRunningApplication?
         if let d = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr)) {

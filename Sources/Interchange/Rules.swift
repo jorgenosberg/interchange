@@ -193,3 +193,22 @@ func route(_ rules: [Rule], _ ctx: LinkContext, _ targets: [Target]) -> (index: 
           let t = resolveTarget(rules[i].target, in: targets) else { return nil }
     return (i, t)
 }
+
+// MARK: - Tracking cleanup
+
+private let trackingParams: Set<String> = [
+    "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "yclid", "twclid", "ttclid", "li_fat_id",
+    "igshid", "mc_eid", "mc_cid", "_hsenc", "_hsmi", "mkt_tok", "ref_src", "ref_url", "vero_id", "oly_enc_id", "oly_anon_id",
+]
+
+/// Removes known tracking query parameters. Leaves everything else, including the order of the rest, alone.
+func cleanTracking(_ url: URL) -> URL {
+    guard var c = URLComponents(url: url, resolvingAgainstBaseURL: false), let items = c.queryItems else { return url }
+    let kept = items.filter { i in
+        let n = i.name.lowercased()
+        return !(n.hasPrefix("utm_") || trackingParams.contains(n))
+    }
+    guard kept.count != items.count else { return url }
+    c.queryItems = kept.isEmpty ? nil : kept
+    return c.url ?? url
+}

@@ -20,6 +20,8 @@ Open Settings from the menu bar icon (or ⌘,). A rule is a field, an operator a
 
 Fields: URL, host, domain (including subdomains), subdomain, path, query parameter, scheme, and source app (the app the link was clicked in). Operators: contains, is, starts with, ends with, matches regex. The "Try a link" box shows which rule would handle a URL. Hold ⌥ while clicking a link to skip the rules and see the chooser.
 
+The Links section in Settings has an opt-in switch that strips tracking parameters (`utm_*`, `fbclid`, `gclid` and similar) before rules run and before the link opens.
+
 Rules are stored in `~/.config/interchange/rules.json`. Settings also lets you hide browsers and profiles from the chooser and turn open at login on or off. Those choices are stored in `settings.json` in the same folder.
 
 ## Build

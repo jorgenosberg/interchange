@@ -9,6 +9,19 @@ let configDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathCom
 struct Preferences: Codable, Equatable {
     /// Target ids hidden from the chooser and the rule target menu. Existing rules to them still route.
     var hiddenTargets: [String] = []
+    /// Strip known tracking parameters (utm_*, fbclid, ...) before routing and opening.
+    var cleanTracking = false
+
+    init(hiddenTargets: [String] = [], cleanTracking: Bool = false) {
+        self.hiddenTargets = hiddenTargets; self.cleanTracking = cleanTracking
+    }
+
+    // Tolerant decoding: settings.json from older versions lacks the newer keys.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hiddenTargets = try c.decodeIfPresent([String].self, forKey: .hiddenTargets) ?? []
+        cleanTracking = try c.decodeIfPresent(Bool.self, forKey: .cleanTracking) ?? false
+    }
 }
 
 enum PrefStore {
