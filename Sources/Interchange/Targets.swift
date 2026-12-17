@@ -5,7 +5,9 @@ struct Target: Identifiable {
     let id: String
     let title: String
     let icon: NSImage
-    let open: (URL) -> Void
+    /// Whether `open` can honor `private: true`.
+    var canPrivate = false
+    let open: (URL, Bool) -> Void
 
     var menuIcon: NSImage {
         let i = icon.copy() as! NSImage
@@ -23,6 +25,15 @@ private let chromiumSupportDirs: [String: String] = [
     "com.brave.Browser": "BraveSoftware/Brave-Browser",
     "com.microsoft.edgemac": "Microsoft Edge",
     "com.vivaldi.Vivaldi": "Vivaldi",
+]
+
+// Flag that opens a private window. Safari has none, so it stays out.
+private let privateFlags: [String: String] = [
+    "org.mozilla.firefox": "--private-window",
+    "com.google.Chrome": "--incognito",
+    "com.brave.Browser": "--incognito",
+    "com.vivaldi.Vivaldi": "--incognito",
+    "com.microsoft.edgemac": "--inprivate",
 ]
 
 private func run(_ exe: URL, _ args: [String]) {
@@ -80,22 +91,27 @@ func loadTargets() -> [Target] {
         let name = FileManager.default.displayName(atPath: appURL.path)
         let icon = ws.icon(forFile: appURL.path)
         let exe = bundle?.executableURL
+        let flag = exe == nil ? nil : privateFlags[id]
+        func args(_ base: [String], _ url: URL, _ priv: Bool) -> [String] {
+            base + (priv ? [flag].compactMap { $0 } : []) + [url.absoluteString]
+        }
 
         if id == "org.mozilla.firefox", let exe, case let profiles = firefoxProfiles(), !profiles.isEmpty {
             for p in profiles {
-                out.append(Target(id: "\(id)|\(p.path)", title: "\(name) · \(p.name)", icon: icon) { url in
-                    run(exe, ["--profile", p.path, url.absoluteString])
+                out.append(Target(id: "\(id)|\(p.path)", title: "\(name) · \(p.name)", icon: icon, canPrivate: true) { url, priv in
+                    run(exe, args(["--profile", p.path], url, priv))
                 })
             }
         } else if let dir = chromiumSupportDirs[id], let exe, case let profiles = chromiumProfiles(dir), profiles.count > 1 {
             for p in profiles {
-                out.append(Target(id: "\(id)|\(p.dir)", title: "\(name) · \(p.name)", icon: icon) { url in
-                    run(exe, ["--profile-directory=\(p.dir)", url.absoluteString])
+                out.append(Target(id: "\(id)|\(p.dir)", title: "\(name) · \(p.name)", icon: icon, canPrivate: true) { url, priv in
+                    run(exe, args(["--profile-directory=\(p.dir)"], url, priv))
                 })
             }
         } else {
-            out.append(Target(id: id.isEmpty ? appURL.path : id, title: name, icon: icon) { url in
-                ws.open([url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
+            out.append(Target(id: id.isEmpty ? appURL.path : id, title: name, icon: icon, canPrivate: flag != nil) { url, priv in
+                if priv, let exe { run(exe, args([], url, true)) }
+                else { ws.open([url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration()) }
             })
         }
     }

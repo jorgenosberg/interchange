@@ -64,17 +64,20 @@ struct Rule: Codable, Identifiable, Equatable {
     /// A Target.id. Rules written by older versions hold a display title instead; see resolveTarget.
     /// Or `chooserTarget`, to show the chooser for matching links.
     var target = ""
+    var privateWindow = false
 
-    init(field: Field = .domain, op: Op = .equals, value: String = "", target: String = "", enabled: Bool = true) {
+    init(field: Field = .domain, op: Op = .equals, value: String = "", target: String = "", enabled: Bool = true, privateWindow: Bool = false) {
         self.field = field; self.op = op; self.value = value; self.target = target; self.enabled = enabled
+        self.privateWindow = privateWindow
     }
 
-    private enum Keys: String, CodingKey { case enabled, field, op, value, target, contains }
+    private enum Keys: String, CodingKey { case enabled, field, op, value, target, contains, privateWindow }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         target = try c.decodeIfPresent(String.self, forKey: .target) ?? ""
         enabled = (try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? true
+        privateWindow = (try? c.decodeIfPresent(Bool.self, forKey: .privateWindow)) ?? false
         if let legacy = try c.decodeIfPresent(String.self, forKey: .contains), !c.contains(.value) {
             field = .url; op = .contains; value = legacy   // v1 format: { contains, target }
         } else {
@@ -91,6 +94,7 @@ struct Rule: Codable, Identifiable, Equatable {
         try c.encode(op, forKey: .op)
         try c.encode(value, forKey: .value)
         try c.encode(target, forKey: .target)
+        try c.encode(privateWindow, forKey: .privateWindow)
     }
 
     var usesRegex: Bool { op == .regex && field.operators.contains(.regex) }
@@ -193,7 +197,7 @@ func resolveTarget(_ key: String, in targets: [Target]) -> Target? {
 let chooserTarget = "__chooser__"
 
 enum Decision {
-    case open(Target, rule: Int?)
+    case open(Target, private: Bool, rule: Int?)
     case chooser(rule: Int?)
 }
 
@@ -201,7 +205,7 @@ func decide(_ rules: [Rule], _ ctx: LinkContext, _ targets: [Target]) -> Decisio
     let i = firstMatch(rules, ctx, canRoute: { $0.target == chooserTarget || resolveTarget($0.target, in: targets) != nil })
     if let i {
         if rules[i].target == chooserTarget { return .chooser(rule: i) }
-        if let t = resolveTarget(rules[i].target, in: targets) { return .open(t, rule: i) }
+        if let t = resolveTarget(rules[i].target, in: targets) { return .open(t, private: rules[i].privateWindow && t.canPrivate, rule: i) }
     }
     return .chooser(rule: nil)
 }

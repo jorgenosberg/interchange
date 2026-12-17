@@ -68,7 +68,7 @@ struct SettingsView: View {
 
     private var testRuleIndex: Int? {
         switch testHit {
-        case let .open(_, rule)?, let .chooser(rule)?: rule
+        case let .open(_, _, rule)?, let .chooser(rule)?: rule
         case nil: nil
         }
     }
@@ -168,8 +168,8 @@ struct SettingsView: View {
             Text("Enter a URL").foregroundStyle(.secondary)
         } else {
             switch testHit {
-            case let .open(t, rule)?:
-                Label("\(rule.map { "Rule \($0 + 1)" } ?? "Fallback"), opens in \(t.title)", systemImage: "checkmark.circle.fill")
+            case let .open(t, priv, rule)?:
+                Label("\(rule.map { "Rule \($0 + 1)" } ?? "Fallback"), opens in \(t.title)\(priv ? " (private)" : "")", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
             case let .chooser(rule)?:
                 Text(rule.map { "Rule \($0 + 1), shows the chooser" } ?? "No match, shows the chooser").foregroundStyle(.secondary)
@@ -238,6 +238,13 @@ private struct RuleRow: View {
                 }
             }
             .labelsHidden().fixedSize()
+
+            if targets.first(where: { $0.id == rule.target })?.canPrivate == true {
+                Toggle(isOn: $rule.privateWindow) { Image(systemName: "eye.slash") }
+                    .toggleStyle(.button).buttonStyle(.borderless)
+                    .foregroundStyle(rule.privateWindow ? Color.accentColor : Color.secondary)
+                    .help("Open in a private window")
+            }
 
             Button(action: onDelete) { Image(systemName: "xmark.circle.fill") }
                 .buttonStyle(.borderless).foregroundStyle(.tertiary).help("Delete rule")

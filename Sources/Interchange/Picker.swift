@@ -3,7 +3,7 @@ import AppKit
 private final class RowView: NSView {
     let label: NSTextField
     let badge: NSTextField
-    var onClick: (() -> Void)?
+    var onClick: ((Bool) -> Void)?   // true when ⇧ was held
 
     init(target: Target, index: Int) {
         label = NSTextField(labelWithString: target.title)
@@ -37,7 +37,7 @@ private final class RowView: NSView {
             badge.textColor = isSelected ? .white : .secondaryLabelColor
         }
     }
-    override func mouseDown(with event: NSEvent) { onClick?() }
+    override func mouseDown(with event: NSEvent) { onClick?(event.modifierFlags.contains(.shift)) }
 }
 
 private final class PickerPanel: NSPanel {
@@ -67,7 +67,7 @@ final class LinkChooser {
         let all = loadTargets()
         guard !all.isEmpty else { return }
         // Rules can still route to hidden targets; hiding only trims the chooser.
-        if !forcePicker, case let .open(t, _) = decide(RuleStore.load(), ctx, all) { return t.open(url) }
+        if !forcePicker, case let .open(t, priv, _) = decide(RuleStore.load(), ctx, all) { return t.open(url, priv) }
         targets = visibleTargets(all, hidden: Set(PrefStore.load().hiddenTargets))
 
         let header = NSTextField(labelWithString: url.host ?? url.absoluteString)
@@ -78,10 +78,13 @@ final class LinkChooser {
 
         rows = targets.enumerated().map { i, t in
             let r = RowView(target: t, index: i)
-            r.onClick = { [weak self] in self?.pick(i) }
+            r.onClick = { [weak self] priv in self?.pick(i, private: priv) }
             return r
         }
-        let stack = NSStackView(views: [header] + rows)
+        let hint = NSTextField(labelWithString: "Hold ⇧ for a private window")
+        hint.font = .systemFont(ofSize: 11)
+        hint.textColor = .tertiaryLabelColor
+        let stack = NSStackView(views: [header] + rows + [hint])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 2
@@ -89,6 +92,7 @@ final class LinkChooser {
         stack.setCustomSpacing(8, after: header)
         for r in rows { r.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -20).isActive = true }
         header.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -20).isActive = true
+        stack.setCustomSpacing(8, after: rows.last!)
         stack.widthAnchor.constraint(equalToConstant: 320).isActive = true
 
         let fx: NSView
@@ -146,22 +150,22 @@ final class LinkChooser {
     private func handle(_ e: NSEvent) -> Bool {
         switch e.keyCode {
         case 53: close()                      // esc
-        case 36, 76: pick(selected)           // return, enter
+        case 36, 76: pick(selected, private: e.modifierFlags.contains(.shift))   // return, enter
         case 125: select(selected + 1)        // down
         case 126: select(selected - 1)        // up
         default:
             if let c = e.charactersIgnoringModifiers, let n = Int(c), n >= 1, n <= min(9, rows.count) {
-                pick(n - 1)
+                pick(n - 1, private: e.modifierFlags.contains(.shift))
             } else { return false }
         }
         return true
     }
 
-    private func pick(_ i: Int) {
+    private func pick(_ i: Int, private priv: Bool = false) {
         guard let url, i < targets.count else { return }
         let t = targets[i]
         close()
-        t.open(url)
+        t.open(url, priv && t.canPrivate)
     }
 
     func close() {

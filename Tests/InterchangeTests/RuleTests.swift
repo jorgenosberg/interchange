@@ -102,12 +102,29 @@ final class RuleTests: XCTestCase {
     }
 
     func testChooserRule() {
-        let t = Target(id: "a", title: "a", icon: NSImage()) { _ in }
+        let t = Target(id: "a", title: "a", icon: NSImage()) { _, _ in }
         let rules = [Rule(field: .domain, value: "x.com", target: chooserTarget), Rule(field: .domain, value: "y.com", target: "a")]
         guard case .chooser(let r0) = decide(rules, ctx("https://x.com"), [t]) else { return XCTFail() }
         XCTAssertEqual(r0, 0)
-        guard case let .open(t1, r1) = decide(rules, ctx("https://y.com"), [t]) else { return XCTFail() }
+        guard case let .open(t1, _, r1) = decide(rules, ctx("https://y.com"), [t]) else { return XCTFail() }
         XCTAssertEqual(t1.id, "a"); XCTAssertEqual(r1, 1)
         guard case .chooser(nil) = decide(rules, ctx("https://other.com"), [t]) else { return XCTFail() }
+    }
+
+    func testPrivateWindow() {
+        let ts = [Target(id: "a", title: "a", icon: NSImage(), canPrivate: true) { _, _ in },
+                  Target(id: "b", title: "b", icon: NSImage()) { _, _ in }]
+        let rules = [Rule(field: .domain, value: "y.com", target: "a", privateWindow: true),
+                     Rule(field: .domain, value: "z.com", target: "b", privateWindow: true)]
+        guard case let .open(_, p1, _) = decide(rules, ctx("https://y.com"), ts) else { return XCTFail() }
+        XCTAssertTrue(p1)
+        guard case let .open(_, p2, _) = decide(rules, ctx("https://z.com"), ts) else { return XCTFail() }
+        XCTAssertFalse(p2)   // target can't do private windows
+    }
+
+    func testPrivateRoundTrip() throws {
+        let back = RuleStore.decode(try JSONEncoder().encode([Rule(target: "a", privateWindow: true)]))
+        XCTAssertTrue(back[0].privateWindow)
+        XCTAssertFalse(RuleStore.decode(Data(#"[{"field":"host","op":"is","value":"a","target":"t"}]"#.utf8))[0].privateWindow)
     }
 }

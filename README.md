@@ -22,6 +22,8 @@ Fields: URL, host, domain (including subdomains), subdomain, path, query paramet
 
 A rule can also show the chooser for matching links: pick "Show the chooser" as its target.
 
+A rule can open its browser or profile in a private window (the eye icon). That works in Firefox, Chrome, Brave, Edge and Vivaldi. In the chooser, hold ⇧ while picking to open in a private window.
+
 The Links section in Settings has an opt-in switch that strips tracking parameters (`utm_*`, `fbclid`, `gclid` and similar) before rules run and before the link opens.
 
 Rules are stored in `~/.config/interchange/rules.json`. Settings also lets you hide browsers and profiles from the chooser and turn open at login on or off. Those choices are stored in `settings.json` in the same folder.
