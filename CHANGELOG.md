@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/jorgenosberg/interchange/compare/v0.2.0...v0.3.0) (2026-12-17)
+
+
+### Features
+
+* add fallback browser for links that match no rule ([2439833](https://github.com/jorgenosberg/interchange/commit/2439833e32cd92b8d61c0492238dd1f863c98bfa))
+* add opt-in tracking parameter cleanup ([97b0ef9](https://github.com/jorgenosberg/interchange/commit/97b0ef93ab4f8260f444a0c6470936f5c8ce13fa))
+* add private window support for rules and the chooser ([7aba69e](https://github.com/jorgenosberg/interchange/commit/7aba69eef574689dc1ecbe8b10299af03c0d523a))
+* add rule target that shows the chooser ([8eab8d3](https://github.com/jorgenosberg/interchange/commit/8eab8d32d4b1106f2b3f16bcb2b9b7b20e5b058d))
+
+
+### Bug Fixes
+
+* hide Interchange from its own browser list ([3a8eb4d](https://github.com/jorgenosberg/interchange/commit/3a8eb4da63d20b50a7cad80f78a6e3cda69f1783))
+
 ## [0.2.0](https://github.com/jorgenosberg/interchange/compare/v0.1.0...v0.2.0) (2026-12-15)
 
 
