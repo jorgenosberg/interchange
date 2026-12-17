@@ -6,9 +6,14 @@ final class SettingsModel {
     var rules: [Rule] = []
     var targets: [Target] = []
     var hidden: Set<String> = []
+    var fallback = ""   // Target id, or "" to show the chooser
+    var fallbackPrivate = false
     var cleanTracking = false
 
-    var prefs: Preferences { Preferences(hiddenTargets: Array(hidden), cleanTracking: cleanTracking) }
+    var prefs: Preferences {
+        Preferences(hiddenTargets: Array(hidden), fallbackTarget: fallback.isEmpty ? nil : fallback,
+                    fallbackPrivate: fallbackPrivate, cleanTracking: cleanTracking)
+    }
 
     var visible: [Target] { visibleTargets(targets, hidden: hidden) }
 
@@ -16,6 +21,8 @@ final class SettingsModel {
         targets = loadTargets()
         let p = PrefStore.load()
         hidden = Set(p.hiddenTargets)
+        fallback = p.fallbackTarget.flatMap { resolveTarget($0, in: targets)?.id } ?? p.fallbackTarget ?? ""
+        fallbackPrivate = p.fallbackPrivate
         cleanTracking = p.cleanTracking
         // Rules from older versions name their target by title; switch them to stable ids.
         rules = RuleStore.load().map { r in
@@ -63,7 +70,7 @@ struct SettingsView: View {
     }
 
     private var testHit: Decision? {
-        testContext.map { decide(model.rules, $0, model.targets) }
+        testContext.map { decide(model.rules, $0, model.targets, fallback: (model.fallback.isEmpty ? nil : model.fallback, model.fallbackPrivate)) }
     }
 
     private var testRuleIndex: Int? {
@@ -72,6 +79,8 @@ struct SettingsView: View {
         case nil: nil
         }
     }
+
+    private var fallbackTarget: Target? { resolveTarget(model.fallback, in: model.targets) }
 
     var body: some View {
         Form {
@@ -97,15 +106,28 @@ struct SettingsView: View {
             } header: {
                 Text("Rules")
             } footer: {
-                FootNote("The first enabled rule that matches decides where a link opens. Drag to reorder. Links that match nothing show the chooser, and holding ⌥ while clicking always does.")
+                FootNote("The first enabled rule that matches decides where a link opens. Drag to reorder. Links that match nothing go to the fallback below, or show the chooser. Holding ⌥ while clicking always shows the chooser.")
             }
 
             Section {
+                Picker("Links that match no rule", selection: $model.fallback) {
+                    Text("Show the chooser").tag("")
+                    Divider()
+                    if !model.fallback.isEmpty, fallbackTarget == nil {
+                        Text("Unavailable: \(model.fallback)").tag(model.fallback)
+                    }
+                    ForEach(model.visible) { t in
+                        Label { Text(t.title) } icon: { Image(nsImage: t.menuIcon) }.tag(t.id)
+                    }
+                }
+                if fallbackTarget?.canPrivate == true {
+                    Toggle("Open in a private window", isOn: $model.fallbackPrivate)
+                }
                 Toggle("Remove tracking parameters", isOn: $model.cleanTracking)
             } header: {
-                Text("Links")
+                Text("Other links")
             } footer: {
-                FootNote("Strips utm_*, fbclid, gclid and similar parameters before rules run and before the link opens. Nothing else in the URL changes.")
+                FootNote("Tracking cleanup strips utm_*, fbclid, gclid and similar parameters before rules run and before the link opens. Nothing else in the URL changes.")
             }
 
             Section {

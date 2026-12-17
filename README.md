@@ -20,11 +20,9 @@ Open Settings from the menu bar icon (or ⌘,). A rule is a field, an operator a
 
 Fields: URL, host, domain (including subdomains), subdomain, path, query parameter, scheme, and source app (the app the link was clicked in). Operators: contains, is, starts with, ends with, matches regex. The "Try a link" box shows which rule would handle a URL. Hold ⌥ while clicking a link to skip the rules and see the chooser.
 
-A rule can also show the chooser for matching links: pick "Show the chooser" as its target.
+A rule can also show the chooser for matching links ("Show the chooser" as the target), or open a browser or profile in a private window (the eye icon). Private windows work in Firefox, Chrome, Brave, Edge and Vivaldi. In the chooser, hold ⇧ while picking to open in a private window.
 
-A rule can open its browser or profile in a private window (the eye icon). That works in Firefox, Chrome, Brave, Edge and Vivaldi. In the chooser, hold ⇧ while picking to open in a private window.
-
-The Links section in Settings has an opt-in switch that strips tracking parameters (`utm_*`, `fbclid`, `gclid` and similar) before rules run and before the link opens.
+"Other links" in Settings sends every link that matches no rule to one browser or profile, instead of showing the chooser. It also has an opt-in switch that strips tracking parameters (`utm_*`, `fbclid`, `gclid` and similar) before rules run and before the link opens.
 
 Rules are stored in `~/.config/interchange/rules.json`. Settings also lets you hide browsers and profiles from the chooser and turn open at login on or off. Those choices are stored in `settings.json` in the same folder.
 

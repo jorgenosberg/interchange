@@ -197,15 +197,18 @@ func resolveTarget(_ key: String, in targets: [Target]) -> Target? {
 let chooserTarget = "__chooser__"
 
 enum Decision {
-    case open(Target, private: Bool, rule: Int?)
+    case open(Target, private: Bool, rule: Int?)   // rule is nil for the fallback
     case chooser(rule: Int?)
 }
 
-func decide(_ rules: [Rule], _ ctx: LinkContext, _ targets: [Target]) -> Decision {
+func decide(_ rules: [Rule], _ ctx: LinkContext, _ targets: [Target], fallback: (target: String?, private: Bool) = (nil, false)) -> Decision {
     let i = firstMatch(rules, ctx, canRoute: { $0.target == chooserTarget || resolveTarget($0.target, in: targets) != nil })
     if let i {
         if rules[i].target == chooserTarget { return .chooser(rule: i) }
         if let t = resolveTarget(rules[i].target, in: targets) { return .open(t, private: rules[i].privateWindow && t.canPrivate, rule: i) }
+    }
+    if let key = fallback.target, let t = resolveTarget(key, in: targets) {
+        return .open(t, private: fallback.private && t.canPrivate, rule: nil)
     }
     return .chooser(rule: nil)
 }

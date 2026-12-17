@@ -67,8 +67,11 @@ final class LinkChooser {
         let all = loadTargets()
         guard !all.isEmpty else { return }
         // Rules can still route to hidden targets; hiding only trims the chooser.
-        if !forcePicker, case let .open(t, priv, _) = decide(RuleStore.load(), ctx, all) { return t.open(url, priv) }
-        targets = visibleTargets(all, hidden: Set(PrefStore.load().hiddenTargets))
+        let prefs = PrefStore.load()
+        if !forcePicker, case let .open(t, priv, _) = decide(RuleStore.load(), ctx, all, fallback: (prefs.fallbackTarget, prefs.fallbackPrivate)) {
+            return t.open(url, priv)
+        }
+        targets = visibleTargets(all, hidden: Set(prefs.hiddenTargets))
 
         let header = NSTextField(labelWithString: url.host ?? url.absoluteString)
         header.font = .systemFont(ofSize: 11)
