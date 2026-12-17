@@ -67,8 +67,11 @@ private func chromiumProfiles(_ dir: String) -> [(name: String, dir: String)] {
 
 func loadTargets() -> [Target] {
     let ws = NSWorkspace.shared
-    let me = Bundle.main.bundleURL
-    let apps = ws.urlsForApplications(toOpen: URL(string: "https://example.com")!).filter { $0 != me }
+    let myID = Bundle.main.bundleIdentifier?.replacingOccurrences(of: ".dev", with: "")
+    let apps = ws.urlsForApplications(toOpen: URL(string: "https://example.com")!).filter {
+        guard let id = Bundle(url: $0)?.bundleIdentifier else { return true }
+        return id.replacingOccurrences(of: ".dev", with: "") != myID
+    }
     var out: [Target] = []
 
     for appURL in apps {
