@@ -92,8 +92,10 @@ struct SettingsView: View {
                         .padding(.vertical, 6)
                 }
                 ForEach($model.rules) { $rule in
-                    RuleRow(rule: $rule, targets: model.targets.filter { !model.hidden.contains($0.id) || $0.id == rule.target }) { model.rules.removeAll { $0.id == rule.id } }
-                        .listRowBackground(testRuleIndex.map { model.rules[$0].id == rule.id } == true
+                    // Read the id first: `rule` is a binding into model.rules, so reading it inside removeAll overlaps the mutation and aborts.
+                    let ruleID = rule.id
+                    RuleRow(rule: $rule, targets: model.targets.filter { !model.hidden.contains($0.id) || $0.id == rule.target }) { model.rules.removeAll { $0.id == ruleID } }
+                        .listRowBackground(testRuleIndex.map { model.rules[$0].id == ruleID } == true
                                            ? Color.accentColor.opacity(0.14) : nil)
                 }
                 .onMove { model.rules.move(fromOffsets: $0, toOffset: $1) }
