@@ -190,7 +190,7 @@ func firstMatch(_ rules: [Rule], _ ctx: LinkContext, canRoute: (Rule) -> Bool = 
 }
 
 func resolveTarget(_ key: String, in targets: [Target]) -> Target? {
-    targets.first { $0.id == key } ?? targets.first { $0.title == key }
+    targets.first { $0.id == key } ?? targets.first { $0.title == key } ?? rememberedTarget(key)
 }
 
 /// Rule target meaning "show the chooser".

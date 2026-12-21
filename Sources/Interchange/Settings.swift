@@ -5,6 +5,7 @@ import SwiftUI
 final class SettingsModel {
     var rules: [Rule] = []
     var targets: [Target] = []
+    var blocked: [BlockedBrowser] = []
     var hidden: Set<String> = []
     var fallback = ""   // Target id, or "" to show the chooser
     var fallbackPrivate = false
@@ -19,6 +20,7 @@ final class SettingsModel {
 
     func reload() {
         targets = loadTargets()
+        blocked = blockedBrowsers
         let p = PrefStore.load()
         hidden = Set(p.hiddenTargets)
         fallback = p.fallbackTarget.flatMap { resolveTarget($0, in: targets)?.id } ?? p.fallbackTarget ?? ""
@@ -171,6 +173,8 @@ struct SettingsView: View {
             } header: {
                 Text("General")
             }
+
+            ProfileAccessSection(blocked: model.blocked) { model.reload() }
 
             Section {
                 TargetToggles(targets: model.targets, hidden: $model.hidden)

@@ -30,6 +30,35 @@ struct TargetToggles: View {
     }
 }
 
+/// Shown while macOS hides a browser's profile folder. Offers the folder picker, then Full Disk Access.
+struct ProfileAccessSection: View {
+    let blocked: [BlockedBrowser]
+    let onChange: () -> Void
+
+    var body: some View {
+        if !blocked.isEmpty {
+            Section {
+                ForEach(blocked) { b in
+                    HStack {
+                        Label("\(b.name) profiles are hidden by macOS", systemImage: "lock.fill")
+                        Spacer()
+                        Button("Allow access\u{2026}") { requestAccess(b); onChange() }
+                    }
+                }
+            } header: {
+                Text("Profile access")
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    FootNote("Interchange needs to read the browser's folder to list its profiles. If choosing the folder doesn't unlock them, add Interchange under Full Disk Access, then reopen it.")
+                    Button("Open Full Disk Access") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+                    }.buttonStyle(.link)
+                }
+            }
+        }
+    }
+}
+
 final class WelcomeController {
     private var window: NSWindow?
 
@@ -86,7 +115,8 @@ private struct FadeBehind: ViewModifier {
 }
 
 private struct WelcomeView: View {
-    let targets: [Target]
+    @State var targets: [Target]
+    @State private var blocked = blockedBrowsers
     /// Hidden target ids, open at login, and whether the user skipped setup (use defaults).
     let finish: (Set<String>, Bool, Bool) -> Void
     @State private var page = 0
@@ -140,6 +170,8 @@ private struct WelcomeView: View {
             } footer: {
                 FootNote("macOS asks you to confirm this.")
             }
+
+            ProfileAccessSection(blocked: blocked) { targets = loadTargets(); blocked = blockedBrowsers }
 
             Section {
                 TargetToggles(targets: targets, hidden: $hidden)

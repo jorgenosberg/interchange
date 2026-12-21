@@ -43,6 +43,61 @@ private func run(_ exe: URL, _ args: [String]) {
     try? p.run()
 }
 
+/// A browser whose profile folder macOS refuses to let us read (macOS 27 protects these).
+struct BlockedBrowser: Identifiable {
+    let id: String
+    let name: String
+    let folder: URL
+}
+
+/// Set by `loadTargets`: installed browsers whose profile list we couldn't read.
+var blockedBrowsers: [BlockedBrowser] = []
+
+private func isBlocked(_ dir: URL) -> Bool {
+    FileManager.default.fileExists(atPath: dir.path) && (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) == nil
+}
+
+/// Asks the user to pick the browser's folder; a folder the user picks is normally readable afterwards.
+@discardableResult
+func requestAccess(_ b: BlockedBrowser) -> Bool {
+    let panel = NSOpenPanel()
+    panel.directoryURL = b.folder
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.prompt = "Allow Access"
+    panel.message = "Choose the \u{201C}\(b.folder.lastPathComponent)\u{201D} folder so Interchange can list \(b.name) profiles."
+    NSApp.activate(ignoringOtherApps: true)
+    guard panel.runModal() == .OK else { return false }
+    return !isBlocked(b.folder)
+}
+
+/// Short, readable name for a target id that no longer resolves ("Profile 6" instead of the full path).
+func unavailableName(_ key: String) -> String {
+    let rest = key.split(separator: "|", maxSplits: 1).last.map(String.init) ?? key
+    return (rest as NSString).lastPathComponent
+}
+
+/// Rebuilds a profile target from its stored id, so rules keep working when the profile list can't be read.
+func rememberedTarget(_ key: String) -> Target? {
+    let parts = key.split(separator: "|", maxSplits: 1).map(String.init)
+    guard parts.count == 2, let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: parts[0]),
+          let exe = Bundle(url: appURL)?.executableURL else { return nil }
+    let base: [String], profileDir: String
+    if parts[0] == "org.mozilla.firefox" { base = ["--profile", parts[1]]; profileDir = parts[1] }
+    else if let dir = chromiumSupportDirs[parts[0]] {
+        base = ["--profile-directory=\(parts[1])"]
+        profileDir = support.appendingPathComponent(dir).appendingPathComponent(parts[1]).path
+    } else { return nil }
+    // Both browsers create a missing profile on launch, so only rebuild ones that still exist.
+    guard FileManager.default.fileExists(atPath: profileDir) else { return nil }
+    let flag = privateFlags[parts[0]]
+    let name = FileManager.default.displayName(atPath: appURL.path)
+    return Target(id: key, title: "\(name) \u{00B7} \((parts[1] as NSString).lastPathComponent)",
+                  icon: NSWorkspace.shared.icon(forFile: appURL.path), canPrivate: flag != nil) { url, priv in
+        run(exe, base + (priv ? [flag].compactMap { $0 } : []) + [url.absoluteString])
+    }
+}
+
 private func firefoxProfiles() -> [(name: String, path: String)] {
     let firefox = support.appendingPathComponent("Firefox")
     let groups = firefox.appendingPathComponent("Profile Groups")
@@ -84,6 +139,8 @@ func loadTargets() -> [Target] {
         return id.replacingOccurrences(of: ".dev", with: "") != myID
     }
     var out: [Target] = []
+    var blocked: [BlockedBrowser] = []
+    defer { blockedBrowsers = blocked }
 
     for appURL in apps {
         let bundle = Bundle(url: appURL)
@@ -95,6 +152,10 @@ func loadTargets() -> [Target] {
         func args(_ base: [String], _ url: URL, _ priv: Bool) -> [String] {
             base + (priv ? [flag].compactMap { $0 } : []) + [url.absoluteString]
         }
+
+        let folder = id == "org.mozilla.firefox" ? support.appendingPathComponent("Firefox")
+            : chromiumSupportDirs[id].map { support.appendingPathComponent($0) }
+        if let folder, isBlocked(folder) { blocked.append(BlockedBrowser(id: id, name: name, folder: folder)) }
 
         if id == "org.mozilla.firefox", let exe, case let profiles = firefoxProfiles(), !profiles.isEmpty {
             for p in profiles {
