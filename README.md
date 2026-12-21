@@ -6,6 +6,9 @@ A small macOS app that acts as your default browser and sends each link to the r
 
 Interchange lists every installed browser that handles web links. Firefox profiles (including the newer profile groups) and Chromium profiles (Chrome, Brave, Edge, Vivaldi) show up as separate entries.
 
+> [!NOTE]
+> **macOS 27 (Golden Gate):** macOS now blocks apps from reading other browsers' application folders. Interchange needs your permission to read each browser's folder before it can list that browser's profiles. Settings shows a "Profile access" section with an **Allow access** button for each blocked browser. Pick the folder it opens and the profiles appear. Rules you already made keep working without it.
+
 ## Install
 
     brew install --cask jorgenosberg/tap/interchange
