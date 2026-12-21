@@ -118,7 +118,7 @@ struct SettingsView: View {
                     Text("Show the chooser").tag("")
                     Divider()
                     if !model.fallback.isEmpty, fallbackTarget == nil {
-                        Text("Unavailable: \(model.fallback)").tag(model.fallback)
+                        Text("Unavailable: \(unavailableName(model.fallback))").tag(model.fallback)
                     }
                     ForEach(model.visible) { t in
                         Label { Text(t.title) } icon: { Image(nsImage: t.menuIcon) }.tag(t.id)
@@ -220,6 +220,13 @@ private struct RuleRow: View {
         })
     }
 
+    /// The target isn't in the list (hidden browsers stay listed, so this means unreadable or removed).
+    private var notListed: Bool {
+        !rule.target.isEmpty && rule.target != chooserTarget && !targets.contains { $0.id == rule.target }
+    }
+    /// Not listed and can't be rebuilt either: the rule is skipped when matching.
+    private var broken: Bool { notListed && rememberedTarget(rule.target) == nil }
+
     var body: some View {
         HStack(spacing: 10) {
             Toggle("Enabled", isOn: $rule.enabled)
@@ -254,18 +261,24 @@ private struct RuleRow: View {
 
             Image(systemName: "arrow.right").foregroundStyle(.tertiary)
 
+            if broken {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    .help("This profile can't be found, so this rule is skipped. Pick another browser or profile, or allow access under Profile access.")
+            }
+
             Picker("Open in", selection: $rule.target) {
                 Text("Show the chooser").tag(chooserTarget)
                 Divider()
-                if !rule.target.isEmpty, rule.target != chooserTarget, !targets.contains(where: { $0.id == rule.target }) {
-                    Text("Unavailable: \(rule.target)").tag(rule.target)
+                if notListed {
+                    Text(rememberedTarget(rule.target)?.title ?? "Unavailable: \(unavailableName(rule.target))").tag(rule.target)
                     Divider()
                 }
                 ForEach(targets) { t in
                     Label { Text(t.title) } icon: { Image(nsImage: t.menuIcon) }.tag(t.id)
                 }
             }
-            .labelsHidden().fixedSize()
+            .labelsHidden()
+            .frame(minWidth: 140, maxWidth: 230)
 
             if targets.first(where: { $0.id == rule.target })?.canPrivate == true {
                 Toggle(isOn: $rule.privateWindow) { Image(systemName: "eye.slash") }
