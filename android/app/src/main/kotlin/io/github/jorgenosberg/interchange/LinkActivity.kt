@@ -6,22 +6,28 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -89,26 +95,46 @@ class LinkActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Chooser(url: LinkUrl, targets: List<Target>, onDismiss: () -> Unit, onPick: (Target, Boolean) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Text(
-                url.host.ifEmpty { url.raw },
-                Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-            )
-            for (t in targets) {
-                ListItem(
-                    headlineContent = { Text(t.title) },
-                    leadingContent = { AppIcon(t.id) },
-                    trailingContent = t.privateMode.label?.let { label ->
-                        { TextButton(onClick = { onPick(t, true) }) { Text(label) } }
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { onPick(t, false) }.padding(horizontal = 8.dp),
+    val largeText = LocalDensity.current.fontScale >= 1.5f // no room for the name beside the button
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // No half-open stop, which would hide browsers in landscape.
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                if (url.host.isNotEmpty()) Text(
+                    url.host,
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.StartEllipsis, // the end is the part that says whose site it is
                 )
+                Text(
+                    url.raw,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            for (t in targets) {
+                val private: @Composable (() -> Unit)? = t.privateMode.label?.let { label ->
+                    {
+                        FilledTonalButton(
+                            onClick = { onPick(t, true) },
+                            Modifier.semantics { contentDescription = "$label, ${t.title}" },
+                        ) { Text(label) }
+                    }
+                }
+                ListItem(
+                    onClick = { onPick(t, false) },
+                    leadingContent = { AppIcon(t.id, 40) },
+                    trailingContent = private.takeUnless { largeText },
+                    supportingContent = private.takeIf { largeText },
+                    verticalAlignment = Alignment.CenterVertically,
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                ) { Text(t.title) }
             }
         }
     }
