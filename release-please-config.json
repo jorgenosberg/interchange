@@ -1,20 +1,29 @@
 {
+  "last-release-sha": "bee3736c58055eae11c22f0315d3efa0a48dca20",
+  "release-type": "simple",
+  "bump-minor-pre-major": true,
+  "initial-version": "0.1.0",
+  "separate-pull-requests": true,
   "packages": {
     ".": {
-      "release-type": "simple",
-      "bump-minor-pre-major": true,
+      "include-component-in-tag": false,
+      "exclude-paths": ["android"],
       "extra-files": [
         {
           "type": "generic",
           "path": "Info.plist"
-        },
+        }
+      ]
+    },
+    "android": {
+      "component": "android",
+      "make-latest": false,
+      "extra-files": [
         {
           "type": "generic",
-          "path": "android/app/build.gradle.kts"
+          "path": "app/build.gradle.kts"
         }
-      ],
-      "initial-version": "0.1.0"
+      ]
     }
-  },
-  "include-component-in-tag": false
+  }
 }

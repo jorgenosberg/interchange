@@ -19,7 +19,7 @@ Launch it once. A short welcome window sets the default browser, picks which bro
 
 ## Android
 
-Download `Interchange-<version>.apk` from the [latest release](https://github.com/jorgenosberg/interchange/releases/latest) and open it on the phone (Android 10 or later). Open Interchange and tap **Set as default**.
+Download `Interchange-<version>.apk` from the newest `android-v` entry in the [releases](https://github.com/jorgenosberg/interchange/releases) and open it on the phone (Android 10 or later). Open Interchange and tap **Set as default**.
 
 Rules, the fallback browser, hidden browsers and tracking cleanup work as on the Mac. The differences:
 
@@ -63,7 +63,9 @@ Needs the Android SDK and JDK 17 or later.
 
 ## Releases
 
-Commits use the conventional format. Pushes to main keep a release PR up to date (release-please). Merging it tags the release, builds the DMG on GitHub Actions, attaches it, and updates the cask in `jorgenosberg/homebrew-tap`. A second job builds and attaches the signed APK. Both apps share one version.
+Commits use the conventional format. The Mac and Android apps have separate versions, changelogs and release PRs, which pushes to main keep up to date (release-please). A commit that only touches `android/` counts for Android. Anything outside it counts for the Mac app, so put Android README changes in their own `docs:` commit.
+
+Merging the Mac PR tags `v<version>`, builds the DMG on GitHub Actions, attaches it, and updates the cask in `jorgenosberg/homebrew-tap`. Merging the Android PR tags `android-v<version>` and attaches the signed APK.
 
 The workflow needs these secrets: `HOMEBREW_TAP_GITHUB_TOKEN` with write access to the tap, `ANDROID_KEYSTORE_BASE64` (the signing keystore, key alias `interchange`) and `ANDROID_KEYSTORE_PASSWORD`. Keep a copy of the keystore. Without it, an update can only be installed by uninstalling first.
 
