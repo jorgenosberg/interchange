@@ -96,3 +96,44 @@ jobs:
           git add Casks/interchange.rb
           git commit -m "chore: update interchange cask to $VERSION"
           git push
+
+  android:
+    name: build and publish android
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "ANDROID_KEYSTORE_BASE64 secret is missing"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/interchange.jks"
+
+      - name: Test and build
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleRelease
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          INTERCHANGE_KEYSTORE: ${{ runner.temp }}/interchange.jks
+          INTERCHANGE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          INTERCHANGE_KEY_ALIAS: interchange
+          INTERCHANGE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+      - name: Upload to release
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "Interchange-$VERSION.apk"
+          gh release upload "$TAG" "Interchange-$VERSION.apk" --clobber

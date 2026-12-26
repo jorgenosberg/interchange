@@ -3,3 +3,10 @@
 .DS_Store
 *.xcodeproj
 dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/.kotlin/
+android/local.properties
+*.jks
+*.keystore

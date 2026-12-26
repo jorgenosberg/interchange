@@ -2,7 +2,7 @@
 
 <h1 align="center">Interchange</h1>
 
-A small macOS app that acts as your default browser and sends each link to the right browser and profile. Rules route links automatically, and anything without a match shows a chooser.
+A small app for macOS and Android that acts as your default browser and sends each link to the right browser and profile. Rules route links automatically, and anything without a match shows a chooser.
 
 Interchange lists every installed browser that handles web links. Firefox profiles (including the newer profile groups) and Chromium profiles (Chrome, Brave, Edge, Vivaldi) show up as separate entries.
 
@@ -17,9 +17,23 @@ Or download the DMG from the [latest release](https://github.com/jorgenosberg/in
 
 Launch it once. A short welcome window sets the default browser, picks which browsers and profiles to offer, and turns on open at login.
 
+## Android
+
+Download `Interchange-<version>.apk` from the [latest release](https://github.com/jorgenosberg/interchange/releases/latest) and open it on the phone (Android 10 or later). Open Interchange and tap **Set as default**.
+
+Rules, the fallback browser, hidden browsers and tracking cleanup work as on the Mac. The differences:
+
+- The chooser lists browsers, not profiles.
+- Firefox has a **Private** button. Chrome has a **Temporary tab** button: its data is deleted when you close it, but it is not incognito. Chrome doesn't let other apps open a link in incognito.
+- Share a link to Interchange to get the chooser despite the rules.
+- Source app rules use package names (`com.Slack`). Some apps don't say who they are.
+- Mac rules can't be copied over, since browser IDs differ.
+
+Links never reach Interchange if an app shows them in its own web view, sends them straight to a particular browser, or if another app has claimed them (YouTube, for example).
+
 ## Rules
 
-Open Settings from the menu bar icon (or ⌘,). A rule is a field, an operator and a value, pointing at a browser or profile. The first enabled rule that matches wins.
+This describes the Mac app. Open Settings from the menu bar icon (or ⌘,). A rule is a field, an operator and a value, pointing at a browser or profile. The first enabled rule that matches wins.
 
 Fields: URL, host, domain (including subdomains), subdomain, path, query parameter, scheme, and source app (the app the link was clicked in). Operators: contains, is, starts with, ends with, matches regex. The "Try a link" box shows which rule would handle a URL. Hold ⌥ while clicking a link to skip the rules and see the chooser.
 
@@ -39,9 +53,19 @@ This builds a universal release binary, installs `~/Applications/Interchange.app
 
 `DEV=1 ./build.sh` installs a separate "Interchange Dev" with its own bundle ID and config folder (`~/.config/interchange-dev`), so it can run next to a released install.
 
+### Android
+
+Needs the Android SDK and JDK 17 or later.
+
+    cd android
+    ./gradlew testDebugUnitTest
+    ./gradlew installDebug    # "Interchange Dev", next to a released install
+
 ## Releases
 
-Commits use the conventional format. Pushes to main keep a release PR up to date (release-please). Merging it tags the release, builds the DMG on GitHub Actions, attaches it, and updates the cask in `jorgenosberg/homebrew-tap`. The workflow needs a `HOMEBREW_TAP_GITHUB_TOKEN` secret with write access to the tap.
+Commits use the conventional format. Pushes to main keep a release PR up to date (release-please). Merging it tags the release, builds the DMG on GitHub Actions, attaches it, and updates the cask in `jorgenosberg/homebrew-tap`. A second job builds and attaches the signed APK. Both apps share one version.
+
+The workflow needs these secrets: `HOMEBREW_TAP_GITHUB_TOKEN` with write access to the tap, `ANDROID_KEYSTORE_BASE64` (the signing keystore, key alias `interchange`) and `ANDROID_KEYSTORE_PASSWORD`. Keep a copy of the keystore. Without it, an update can only be installed by uninstalling first.
 
 ## Notes
 

@@ -7,6 +7,10 @@
         {
           "type": "generic",
           "path": "Info.plist"
+        },
+        {
+          "type": "generic",
+          "path": "android/app/build.gradle.kts"
         }
       ],
       "initial-version": "0.1.0"
