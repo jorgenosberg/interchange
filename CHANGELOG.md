@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/jorgenosberg/interchange/compare/v0.3.0...v0.4.0) (2026-12-26)
+
+
+### Features
+
+* add android app with chooser, rules and signed release apk ([29ff9e5](https://github.com/jorgenosberg/interchange/commit/29ff9e56b5962d16781493cd7e208c4617970e68))
+* pick source apps from a list on android ([bee3736](https://github.com/jorgenosberg/interchange/commit/bee3736c58055eae11c22f0315d3efa0a48dca20))
+* redesign android ui with material 3 expressive and a full-screen rule editor ([d173b85](https://github.com/jorgenosberg/interchange/commit/d173b85c18f6130134b48804d68b2d21d77a4103))
+
 ## [0.3.0](https://github.com/jorgenosberg/interchange/compare/v0.2.0...v0.3.0) (2026-12-21)
 
 
