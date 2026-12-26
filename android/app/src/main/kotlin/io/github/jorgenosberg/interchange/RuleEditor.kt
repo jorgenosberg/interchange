@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +59,7 @@ fun RuleEditor(
     draft: Draft,
     targets: List<Target>,
     visible: List<Target>,
+    lastSource: String?,
     onSave: (Rule) -> Unit,
     onDelete: () -> Unit,
     onClose: () -> Unit,
@@ -84,7 +87,10 @@ fun RuleEditor(
         Heading("When")
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Picker("Match", Field.entries.map { it to it.label }, rule.field) { f ->
+                // An app picked from the list means nothing to the other fields, and the other way round.
+                if ((f == Field.SOURCE_APP) != (rule.field == Field.SOURCE_APP)) value.clearText()
                 val op = when {
+                    f == Field.SOURCE_APP && rule.field != f -> Op.EQUALS
                     rule.op in f.operators && rule.field.operators.size > 1 -> rule.op
                     f.operators.size == 1 -> f.operators[0]
                     else -> Op.CONTAINS
@@ -100,7 +106,9 @@ fun RuleEditor(
                 Field.SOURCE_APP -> "The app's name or package name"
                 else -> null
             }
-            OutlinedTextField(
+            if (rule.field == Field.SOURCE_APP && rule.op == Op.EQUALS) {
+                AppField(rule.value, lastSource) { value.setTextAndPlaceCursorAtEnd(it) }
+            } else OutlinedTextField(
                 state = value,
                 modifier = Modifier.fillMaxWidth().aboveKeyboard(),
                 label = { Text(rule.field.label) },

@@ -60,9 +60,7 @@ class LinkActivity : ComponentActivity() {
 
         // Best effort: an app can leave this out or fake it.
         val source = referrer?.takeIf { it.scheme == "android-app" }?.host?.takeIf { it != packageName }
-        val name = source?.let {
-            runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(it, 0)).toString() }.getOrNull()
-        }
+        val name = source?.let { appTitle(this, it) }
         if (source != null && !shared) store.rememberSource(source, name)
 
         // Sharing a link to Interchange is how to get the chooser despite the rules.

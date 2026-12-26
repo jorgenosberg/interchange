@@ -69,7 +69,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
@@ -130,6 +129,7 @@ class SettingsActivity : ComponentActivity() {
                 d,
                 state.targets,
                 visible,
+                state.lastSource?.first,
                 // The editor can still be tapped while it animates away, hence the draft checks.
                 onSave = { r ->
                     if (draft != null) setRules(if (d.index == null) state.rules + r else state.rules.mapIndexed { i, old -> if (i == d.index) r else old })
@@ -285,7 +285,10 @@ class SettingsActivity : ComponentActivity() {
     private fun RuleRow(rule: Rule, index: Int, count: Int, modifier: Modifier, handle: Modifier?, held: Boolean, onEdit: () -> Unit) {
         val target = state.targets.firstOrNull { it.id == rule.target }
         val broken = target == null && rule.target != CHOOSER_TARGET
-        val condition = "${rule.field.label} ${rule.op.label(rule.field)} ${rule.value}"
+        val value = if (rule.field == Field.SOURCE_APP && rule.op == Op.EQUALS) {
+            remember(rule.value) { appTitle(this, rule.value) } ?: rule.value
+        } else rule.value
+        val condition = "${rule.field.label} ${rule.op.label(rule.field)} $value"
         val private = target?.privateMode?.label?.takeIf { rule.privateWindow }?.let { " (${it.lowercase()})" }.orEmpty()
         SegmentedListItem(
             onClick = onEdit,
@@ -376,8 +379,8 @@ class SettingsActivity : ComponentActivity() {
     @Composable
     private fun TryLink() {
         val text = rememberTextFieldState()
-        val from = rememberTextFieldState()
-        val result = tryLink(text.text.toString().trim(), from.text.toString().trim())
+        var from by rememberSaveable { mutableStateOf("") }
+        val result = tryLink(text.text.toString().trim(), from)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 state = text,
@@ -385,16 +388,10 @@ class SettingsActivity : ComponentActivity() {
                 label = { Text("URL") },
                 supportingText = { Text(result ?: "Shows where it would open", Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
                 lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = literalKeyboard.copy(imeAction = ImeAction.Next),
-            )
-            OutlinedTextField(
-                state = from,
-                modifier = Modifier.fillMaxWidth().aboveKeyboard(),
-                label = { Text("From app (optional)") },
-                placeholder = { Text(Field.SOURCE_APP.placeholder) },
-                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = literalKeyboard,
             )
+            Text("From app (optional)", Modifier.padding(start = 16.dp), style = MaterialTheme.typography.bodySmall)
+            AppField(from, state.lastSource?.first, onClear = { from = "" }) { from = it }
         }
     }
 
@@ -403,7 +400,7 @@ class SettingsActivity : ComponentActivity() {
         var url = LinkUrl(if ("://" in text) text else "https://$text")
         if (state.prefs.cleanTracking) url = cleanTracking(url)
         val source = from.ifEmpty { null }
-        val name = state.lastSource?.takeIf { it.first == source }?.second
+        val name = source?.let { appTitle(this, it) }
         val result = decide(state.rules, LinkContext(url, source, name ?: source), state.targets, state.prefs.fallbackTarget, state.prefs.fallbackPrivate)
         val by = result.rule?.let { "Rule ${it + 1}" }
         return when (result) {

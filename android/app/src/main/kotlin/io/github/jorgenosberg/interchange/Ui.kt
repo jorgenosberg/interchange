@@ -1,5 +1,6 @@
 package io.github.jorgenosberg.interchange
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
@@ -53,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -74,18 +76,18 @@ fun AppTheme(content: @Composable () -> Unit) {
     MaterialExpressiveTheme(colorScheme = colors, content = content)
 }
 
-/** The browser's icon, or blank space if it's gone. Decorative: the name is always next to it. */
+fun iconBitmap(context: Context, id: String): ImageBitmap? = appIcon(context, id)?.let { icon ->
+    val b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+    icon.setBounds(0, 0, 128, 128)
+    icon.draw(Canvas(b))
+    b.asImageBitmap()
+}
+
+/** The app's icon, or blank space if it's gone. Decorative: the name is always next to it. */
 @Composable
 fun AppIcon(id: String, size: Int = 32) {
     val context = LocalContext.current
-    val bitmap = remember(id) {
-        appIcon(context, id)?.let { icon ->
-            val b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-            icon.setBounds(0, 0, 128, 128)
-            icon.draw(Canvas(b))
-            b.asImageBitmap()
-        }
-    }
+    val bitmap = remember(id) { iconBitmap(context, id) }
     if (bitmap == null) Spacer(Modifier.size(size.dp)) else Image(bitmap, contentDescription = null, Modifier.size(size.dp))
 }
 

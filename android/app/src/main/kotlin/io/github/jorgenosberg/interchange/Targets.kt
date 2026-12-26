@@ -41,6 +41,23 @@ fun loadTargets(context: Context): List<Target> {
         .sortedBy { it.title.lowercase() }
 }
 
+data class InstalledApp(val id: String, val title: String)
+
+/** Apps with a launcher icon, which is all Android shows us without asking for more access. Slow. */
+fun loadApps(context: Context): List<InstalledApp> {
+    val pm = context.packageManager
+    return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        .map { it.activityInfo.applicationInfo }
+        .distinctBy { it.packageName }
+        .filter { it.packageName != context.packageName }
+        .map { InstalledApp(it.packageName, it.loadLabel(pm).toString()) }
+        .sortedBy { it.title.lowercase() }
+}
+
+/** Null when it isn't installed or visible to us. */
+fun appTitle(context: Context, id: String): String? =
+    runCatching { context.packageManager.run { getApplicationLabel(getApplicationInfo(id, 0)).toString() } }.getOrNull()
+
 fun appIcon(context: Context, id: String): Drawable? =
     runCatching { context.packageManager.getApplicationIcon(id) }.getOrNull()
 

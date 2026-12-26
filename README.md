@@ -26,7 +26,7 @@ Rules, the fallback browser, hidden browsers and tracking cleanup work as on the
 - The chooser lists browsers, not profiles.
 - Firefox has a **Private** button. Chrome has a **Temporary tab** button: its data is deleted when you close it, but it is not incognito. Chrome doesn't let other apps open a link in incognito.
 - Share a link to Interchange to get the chooser despite the rules.
-- Source app rules use package names (`com.Slack`). Some apps don't say who they are.
+- Source app rules can use any app with a launcher icon, picked from a list, or a package name you type in. Some apps don't say who they are.
 - Mac rules can't be copied over, since browser IDs differ.
 
 Links never reach Interchange if an app shows them in its own web view, sends them straight to a particular browser, or if another app has claimed them (YouTube, for example).
